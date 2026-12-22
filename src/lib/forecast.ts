@@ -70,7 +70,9 @@ export function forecast(opts: {
       .filter((r) => !(current && expenses.some((e) => e.recurringId === r.id && e.date.startsWith(key))))
       .reduce((s, r) => s + r.amount, 0)
     const paidSalary = current && incomes.some((i) => isSalary(i) && i.date.startsWith(key))
-    const income = current ? (paidSalary ? 0 : a.salary + a.other) : a.salary + a.other
+    // Nel mese in corso stipendio e altre entrate si contano a parte: ciascuno finché non è arrivato
+    const paidOther = current && incomes.some((i) => !isSalary(i) && i.amount === a.other && i.date.startsWith(key))
+    const income = (paidSalary ? 0 : a.salary) + (paidOther ? 0 : a.other)
     const variable = current ? Math.round((a.variable * (days - Number(today.slice(8, 10)))) / days) : a.variable
     balance += income - fixed - installments - variable
     return { key, income, fixed, installments, variable, end: balance }

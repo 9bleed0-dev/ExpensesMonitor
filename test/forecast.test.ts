@@ -16,8 +16,8 @@ test('il mese in corso conta solo quello che manca', () => {
     incomes: [salary],
     plans: [{ name: 'x', group: 'g', installments: [{ date: '2025-12-10', amount: 1000 }, { date: '2026-02-10', amount: 2000 }, { date: '2026-02-11', amount: 9999, paid: true }] }],
   })
-  assert.deepEqual([first.income, first.installments, first.fixed, first.variable, first.end], [0, 1000, 0, 0, 99000])
-  assert.equal(second.end, 99000 + 210000 - 50000 - 2000 - 31000)
+  assert.deepEqual([first.income, first.installments, first.fixed, first.variable, first.end], [10000, 1000, 0, 0, 109000])
+  assert.equal(second.end, 109000 + 210000 - 50000 - 2000 - 31000)
 })
 
 test('stipendio tipico e spese quotidiane senza rate e affitto', () => {
