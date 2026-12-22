@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { AppActions } from '../App'
 import { Card, SectionTitle, staggerContainer } from '../components/Card'
+import { ClaudeCard } from '../components/ClaudeCard'
 import { CategoryIcon, ICONS } from '../components/CategoryIcon'
 import { useToast } from '../components/Toast'
 import { Button, Field, Input } from '../components/ui'
@@ -142,6 +143,8 @@ export function SettingsPage({ openImport }: AppActions) {
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-4">
       <h1 className="text-3xl font-extrabold tracking-tight">Opzioni</h1>
+
+      <ClaudeCard />
 
       <Card>
         <SectionTitle>Aspetto</SectionTitle>

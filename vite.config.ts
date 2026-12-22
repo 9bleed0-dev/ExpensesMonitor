@@ -12,6 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      workbox: { importScripts: ['share-target.js'] },
       manifest: {
         name: 'Expenses Monitor',
         short_name: 'Spese',
@@ -20,6 +21,12 @@ export default defineConfig({
         background_color: '#0b0b14',
         display: 'standalone',
         start_url: '.',
+        share_target: {
+          action: './share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: { files: [{ name: 'file', accept: ['application/json', '.json', 'text/plain', 'application/octet-stream'] }] },
+        },
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
     }),

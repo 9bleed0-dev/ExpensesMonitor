@@ -6,6 +6,7 @@ import { ExpenseForm } from './components/ExpenseForm'
 import { ImportFlow } from './components/ImportFlow'
 import { Nav, TABS, type TabId } from './components/Nav'
 import { RecurringForm } from './components/RecurringForm'
+import { SharedFile } from './components/SharedFile'
 import { Sheet } from './components/Sheet'
 import { ToastProvider } from './components/Toast'
 import { useUpcomingBills } from './lib/hooks'
@@ -104,6 +105,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ToastProvider>
+      <SharedFile />
       <Background />
       <div className="lg:pl-64">
       <main className="mx-auto max-w-5xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-36 lg:pb-12 lg:pl-8 min-[1400px]:max-w-6xl">
