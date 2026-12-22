@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { mergeInstallments, newMovements, paidRecurring } from './lib/align'
 import type { ImportSource } from './lib/importer'
 
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
@@ -92,6 +93,12 @@ export interface Plan {
   group: string
   note?: string
   installments: Installment[]
+}
+
+/** Resoconto scritto insieme a un file di allineamento */
+export interface Report {
+  date: string
+  lines: string[]
 }
 
 export interface Meta {
@@ -188,6 +195,7 @@ export interface Pack {
   recurring?: Omit<Recurring, 'id'>[]
   plans?: Omit<Plan, 'id'>[]
   balance?: AccountBalance
+  report?: Report
   /** Ipotesi per la previsione del bilancio, in centesimi al mese */
   assumptions?: { salary?: number; other?: number; variable?: number }
 }
@@ -199,31 +207,29 @@ export async function addPack(pack: Pack) {
     const ids = new Set((await db.categories.toArray()).map((c) => c.id))
     await db.categories.bulkAdd((pack.categories ?? []).filter((c) => !ids.has(c.id)))
     for (const table of ['expenses', 'incomes'] as const) {
-      // Doppione: stessa riga già importata, oppure stessa data e stesso importo inseriti a mano.
-      // Ogni movimento esistente copre un solo movimento del file.
-      const existing = await db[table].toArray()
-      const used = new Set<number>()
-      const fresh = (pack[table] ?? []).filter((row) => {
-        const hit = existing.find(
-          (e) => !used.has(e.id!) && ((!!row.importKey && e.importKey === row.importKey) || (e.date === row.date && e.amount === row.amount)),
-        )
-        if (hit) used.add(hit.id!)
-        return !hit
-      })
+      const fresh = newMovements(pack[table] ?? [], await db[table].toArray())
       await db[table].bulkAdd(fresh.map((row) => ({ categoryId: 'altro', ...row, createdAt: now })))
       added.movements += fresh.length
     }
-    const names = new Set((await db.recurring.toArray()).map((r) => r.name.toLowerCase()))
-    const recurring = (pack.recurring ?? []).filter((r) => !names.has(r.name.toLowerCase()))
-    await db.recurring.bulkAdd(recurring)
-    added.recurring = recurring.length
+    // Il file aggiorna importi e rate; quello che è segnato pagato nell'app resta pagato
+    const recurring = await db.recurring.toArray()
+    for (const r of pack.recurring ?? []) {
+      const old = recurring.find((x) => x.name.toLowerCase() === r.name.toLowerCase())
+      if (old) await db.recurring.update(old.id!, { amount: r.amount, categoryId: r.categoryId, active: r.active })
+      else await db.recurring.add(r)
+      if (!old) added.recurring++
+    }
     const plans = await db.plans.toArray()
     for (const p of pack.plans ?? []) {
-      // Stesso piano già presente: si tiene quello dell'app, con i pagamenti segnati
-      if (plans.some((x) => x.name === p.name)) continue
-      await db.plans.add(p)
-      added.plans++
+      const old = plans.find((x) => x.name === p.name)
+      if (old) await db.plans.update(old.id!, { ...p, installments: mergeInstallments(old.installments, p.installments) })
+      else await db.plans.add(p)
+      if (!old) added.plans++
     }
+    for (const link of paidRecurring(await db.recurring.toArray(), await db.expenses.toArray())) {
+      await db.expenses.update(link.id, { recurringId: link.recurringId })
+    }
+    if (pack.report) await setMeta('report', pack.report)
     if (pack.balance) await setMeta('accountBalance', pack.balance)
     // Quello che è già stato cambiato a mano nell'app vince sul file
     if (pack.assumptions) await setMeta('forecast', { ...pack.assumptions, ...((await db.meta.get('forecast'))?.value as object) })
