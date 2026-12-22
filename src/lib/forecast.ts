@@ -71,7 +71,8 @@ export function forecast(opts: {
       .reduce((s, r) => s + r.amount, 0)
     const paidSalary = current && incomes.some((i) => isSalary(i) && i.date.startsWith(key))
     // Nel mese in corso stipendio e altre entrate si contano a parte: ciascuno finché non è arrivato
-    const paidOther = current && incomes.some((i) => !isSalary(i) && i.amount === a.other && i.date.startsWith(key))
+    // Il rimborso si riconosce dalla causale (anche se l'importo cambia) o, senza causale, dall'importo
+    const paidOther = current && incomes.some((i) => !isSalary(i) && i.date.startsWith(key) && (/affitto/i.test(i.description) || i.amount === a.other))
     const income = (paidSalary ? 0 : a.salary) + (paidOther ? 0 : a.other)
     const variable = current ? Math.round((a.variable * (days - Number(today.slice(8, 10)))) / days) : a.variable
     balance += income - fixed - installments - variable

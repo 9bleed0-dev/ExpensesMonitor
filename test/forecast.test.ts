@@ -35,3 +35,10 @@ test('allineamento: niente doppioni, rate pagate conservate, spese fisse collega
   const e = (id: number, date: string) => ({ id, date, amount: 500, categoryId: 'casa', description: '', createdAt: 0 })
   assert.deepEqual(paidRecurring([rec], [e(1, '2026-01-30'), e(2, '2026-01-28')]), [{ id: 1, recurringId: 9 }])
 })
+
+test('il rimborso si riconosce dalla causale anche con un importo diverso', () => {
+  const opts = { balance: 0, today: '2026-01-31', months: 1, assumptions: { salary: 0, other: 30000, variable: 0 }, recurring: [], expenses: [], plans: [] }
+  const inc = (description: string) => [{ amount: 32000, description, date: '2026-01-23', createdAt: 0 }]
+  assert.equal(forecast({ ...opts, incomes: inc('Mia parte affitto') })[0].income, 0)
+  assert.equal(forecast({ ...opts, incomes: inc('Vacanze') })[0].income, 30000)
+})
