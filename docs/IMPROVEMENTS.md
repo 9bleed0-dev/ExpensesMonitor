@@ -74,6 +74,7 @@ La Transaction Search API di PayPal funziona solo con un **account Business**. C
 - ✅ Note e metodo di pagamento; suggerimenti automatici dallo storico.
 - ✅ Ricerca su tutti i mesi; confronto anno su anno nel riepilogo annuale.
 - ✅ **Entrate e saldo** del mese (Home, Spese, modulo Spesa/Entrata, import CSV, backup). 💡 Manca il riepilogo annuale delle entrate.
+- ✅ **Saldo conto stimato**: saldo inserito a mano a una data (Opzioni), meno le spese e più le entrate successive, mostrato in Home.
 - 💡 **Allegati**: foto dello scontrino o PDF della bolletta, salvati in IndexedDB.
 - 💡 **Etichette** libere (es. "vacanze 2026", "auto") oltre alle categorie.
 - 💡 **Obiettivi di risparmio**.

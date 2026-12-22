@@ -1,4 +1,4 @@
-import { CalendarClock, ChartColumn, LayoutDashboard, List, Settings } from 'lucide-react'
+import { CalendarClock, ChartColumn, HandCoins, LayoutDashboard, List, Settings } from 'lucide-react'
 import { motion } from 'motion/react'
 import { haptic } from '../lib/haptics'
 import { ThemeToggle } from './ThemeToggle'
@@ -7,6 +7,7 @@ export const TABS = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
   { id: 'expenses', label: 'Spese', icon: List },
   { id: 'recurring', label: 'Bollette', icon: CalendarClock },
+  { id: 'plans', label: 'Rate', icon: HandCoins },
   { id: 'year', label: 'Anno', icon: ChartColumn },
   { id: 'settings', label: 'Opzioni', icon: Settings },
 ] as const

@@ -68,6 +68,32 @@ export interface Income {
   createdAt: number
 }
 
+/** Saldo del conto corrente a una certa data (salvato in meta, chiave `accountBalance`) */
+export interface AccountBalance {
+  /** Saldo in centesimi (può essere negativo) */
+  amount: number
+  /** Data del saldo (YYYY-MM-DD): le spese con data successiva lo riducono */
+  date: string
+}
+
+export interface Installment {
+  /** Scadenza YYYY-MM-DD */
+  date: string
+  /** Importo in centesimi */
+  amount: number
+  paid?: boolean
+}
+
+/** Rate e debiti con un piano a scadenze: finanziamenti, "paga in rate", accordi */
+export interface Plan {
+  id?: number
+  name: string
+  /** Gruppo mostrato nella scheda Rate (es. "PayPal", "Avvocato") */
+  group: string
+  note?: string
+  installments: Installment[]
+}
+
 export interface Meta {
   key: string
   value: unknown
@@ -79,6 +105,7 @@ export const db = new Dexie('expenses-monitor') as Dexie & {
   categories: EntityTable<Category, 'id'>
   meta: EntityTable<Meta, 'key'>
   incomes: EntityTable<Income, 'id'>
+  plans: EntityTable<Plan, 'id'>
 }
 
 // Nota: note, method, source, importKey, matchKey e budget di categoria sono campi non indicizzati,
@@ -91,6 +118,8 @@ db.version(1).stores({
 })
 // v2: entrate
 db.version(2).stores({ incomes: '++id, date' })
+// v3: rate e debiti
+db.version(3).stores({ plans: '++id' })
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'bollette', name: 'Bollette', color: '#c98500', icon: 'Zap', order: 0 },
@@ -120,28 +149,82 @@ export function setMeta(key: string, value: unknown) {
   return db.meta.put({ key, value })
 }
 
-/** Backup completo del database in JSON (versione 2: con le entrate) */
+/** Backup completo del database in JSON (versione 3: con entrate e rate) */
 export async function exportData() {
-  const [expenses, incomes, recurring, categories, meta] = await Promise.all([
+  const [expenses, incomes, recurring, categories, meta, plans] = await Promise.all([
     db.expenses.toArray(),
     db.incomes.toArray(),
     db.recurring.toArray(),
     db.categories.toArray(),
     db.meta.toArray(),
+    db.plans.toArray(),
   ])
-  return { app: 'expenses-monitor', version: 2, exportedAt: new Date().toISOString(), expenses, incomes, recurring, categories, meta }
+  return { app: 'expenses-monitor', version: 3, exportedAt: new Date().toISOString(), expenses, incomes, recurring, categories, meta, plans }
 }
 
-export async function importData(data: Omit<Awaited<ReturnType<typeof exportData>>, 'incomes'> & { incomes?: Income[] }) {
+type Backup = Awaited<ReturnType<typeof exportData>>
+const TABLES = () => [db.expenses, db.incomes, db.recurring, db.categories, db.meta, db.plans]
+
+export async function importData(data: Omit<Backup, 'incomes' | 'plans'> & { incomes?: Income[]; plans?: Plan[] }) {
   if (data?.app !== 'expenses-monitor') throw new Error('File di backup non valido')
-  await db.transaction('rw', [db.expenses, db.incomes, db.recurring, db.categories, db.meta], async () => {
-    await Promise.all([db.expenses.clear(), db.incomes.clear(), db.recurring.clear(), db.categories.clear(), db.meta.clear()])
+  await db.transaction('rw', TABLES(), async () => {
+    await Promise.all(TABLES().map((t) => t.clear()))
     await db.categories.bulkAdd(data.categories)
     await db.recurring.bulkAdd(data.recurring)
     await db.expenses.bulkAdd(data.expenses)
     await db.incomes.bulkAdd(data.incomes ?? []) // i backup della versione 1 non hanno entrate
+    await db.plans.bulkAdd(data.plans ?? [])
     await db.meta.bulkAdd(data.meta)
   })
+}
+
+/** File "dati da aggiungere": si somma a quello che c'è, senza cancellare niente */
+export interface Pack {
+  app: 'expenses-monitor-pack'
+  /** Categorie da creare se mancano */
+  categories?: Category[]
+  expenses?: Omit<Expense, 'id' | 'createdAt'>[]
+  incomes?: Omit<Income, 'id' | 'createdAt'>[]
+  recurring?: Omit<Recurring, 'id'>[]
+  plans?: Omit<Plan, 'id'>[]
+  balance?: AccountBalance
+}
+
+export async function addPack(pack: Pack) {
+  const added = { movements: 0, recurring: 0, plans: 0 }
+  await db.transaction('rw', TABLES(), async () => {
+    const now = Date.now()
+    const ids = new Set((await db.categories.toArray()).map((c) => c.id))
+    await db.categories.bulkAdd((pack.categories ?? []).filter((c) => !ids.has(c.id)))
+    for (const table of ['expenses', 'incomes'] as const) {
+      // Doppione: stessa riga già importata, oppure stessa data e stesso importo inseriti a mano.
+      // Ogni movimento esistente copre un solo movimento del file.
+      const existing = await db[table].toArray()
+      const used = new Set<number>()
+      const fresh = (pack[table] ?? []).filter((row) => {
+        const hit = existing.find(
+          (e) => !used.has(e.id!) && ((!!row.importKey && e.importKey === row.importKey) || (e.date === row.date && e.amount === row.amount)),
+        )
+        if (hit) used.add(hit.id!)
+        return !hit
+      })
+      await db[table].bulkAdd(fresh.map((row) => ({ categoryId: 'altro', ...row, createdAt: now })))
+      added.movements += fresh.length
+    }
+    const names = new Set((await db.recurring.toArray()).map((r) => r.name.toLowerCase()))
+    const recurring = (pack.recurring ?? []).filter((r) => !names.has(r.name.toLowerCase()))
+    await db.recurring.bulkAdd(recurring)
+    added.recurring = recurring.length
+    const plans = await db.plans.toArray()
+    for (const p of pack.plans ?? []) {
+      // Stesso piano già presente: si tiene quello dell'app, con i pagamenti segnati
+      if (plans.some((x) => x.name === p.name)) continue
+      await db.plans.add(p)
+      added.plans++
+    }
+    if (pack.balance) await setMeta('accountBalance', pack.balance)
+  })
+  return added
 }
 
 export async function resetData() {

@@ -12,6 +12,7 @@ import { useUpcomingBills } from './lib/hooks'
 import type { Expense, Income, Recurring } from './db'
 import { Dashboard } from './pages/Dashboard'
 import { Expenses } from './pages/Expenses'
+import { PlansPage } from './pages/Plans'
 import { RecurringPage } from './pages/Recurring'
 import { SettingsPage } from './pages/Settings'
 import { YearPage } from './pages/Year'
@@ -95,6 +96,7 @@ export default function App() {
     dashboard: <Dashboard {...actions} />,
     expenses: <Expenses {...actions} />,
     recurring: <RecurringPage {...actions} />,
+    plans: <PlansPage />,
     year: <YearPage {...actions} />,
     settings: <SettingsPage {...actions} />,
   }
@@ -127,7 +129,7 @@ export default function App() {
       </div>
 
       <AnimatePresence>
-        {tab !== 'settings' && (
+        {tab !== 'settings' && tab !== 'plans' && (
           <motion.button
             initial={{ scale: 0, rotate: -90 }}
             animate={{ scale: 1, rotate: 0 }}
