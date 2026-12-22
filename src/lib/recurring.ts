@@ -1,5 +1,5 @@
 import type { Expense, Frequency, Recurring } from '../db'
-import { daysInMonth, monthKey } from './format'
+import { daysInMonth, monthKey } from './format.ts'
 
 export const FREQUENCIES: Record<Frequency, { label: string; months: number }> = {
   monthly: { label: 'Mensile', months: 1 },

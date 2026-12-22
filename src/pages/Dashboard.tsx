@@ -8,6 +8,7 @@ import { CategoryIcon } from '../components/CategoryIcon'
 import { CumulativeArea, Donut } from '../components/charts'
 import { ExpenseRow } from '../components/ExpenseRow'
 import { PeriodNav, SwipePeriod } from '../components/MonthNav'
+import { ForecastCard } from '../components/ForecastCard'
 import { PlansCard } from '../components/PlansCard'
 import { EmptyState, Skeleton } from '../components/ui'
 import { daysInMonth, formatEur, formatShortDate, MONTHS, shiftMonth, todayISO } from '../lib/format'
@@ -105,6 +106,8 @@ export function Dashboard({ period, setPeriod, openExpense, openIncome, goTo }: 
         <BalanceCard onEdit={() => goTo('settings')} />
 
         <PlansCard onOpen={() => goTo('plans')} />
+
+        <ForecastCard />
 
         <SwipePeriod ordinal={year * 12 + month} onPrev={() => setPeriod(shiftMonth(period, -1))} onNext={() => setPeriod(shiftMonth(period, 1))}>
           <div className="grid gap-4 md:grid-cols-5">

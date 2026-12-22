@@ -188,6 +188,8 @@ export interface Pack {
   recurring?: Omit<Recurring, 'id'>[]
   plans?: Omit<Plan, 'id'>[]
   balance?: AccountBalance
+  /** Ipotesi per la previsione del bilancio, in centesimi al mese */
+  assumptions?: { salary?: number; other?: number; variable?: number }
 }
 
 export async function addPack(pack: Pack) {
@@ -223,6 +225,8 @@ export async function addPack(pack: Pack) {
       added.plans++
     }
     if (pack.balance) await setMeta('accountBalance', pack.balance)
+    // Quello che è già stato cambiato a mano nell'app vince sul file
+    if (pack.assumptions) await setMeta('forecast', { ...pack.assumptions, ...((await db.meta.get('forecast'))?.value as object) })
   })
   return added
 }
